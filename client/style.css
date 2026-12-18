@@ -225,3 +225,36 @@ dialog::backdrop { background: #0f204766; backdrop-filter: blur(3px) }
   .meta { flex-wrap: wrap }
   .tabs span { padding-inline: 5px }
 }
+
+/* Handover preview and conflict review */
+.brief { width: min(640px, 96%); padding-bottom: 20px }
+.briefSummary { color: var(--muted); margin: 12px 0 18px; gap: 0; flex-wrap: wrap; font-size: 13px }
+.briefSummary b { color: var(--blue) }
+.briefSummary span { padding-left: 12px; margin-left: 12px; border-left: 1px solid var(--border) }
+.brief ol, .brief textarea { margin: 0; overflow-y: auto; height: min(48dvh, 432px); width: 100%; padding: 0 }
+.brief ol { list-style: none; border-block: 1px solid var(--line) }
+.brief li { padding: 16px 4px; overflow-wrap: anywhere }
+.brief li + li { border-top: 1px solid var(--line) }
+.brief li .line { color: var(--muted); font-size: 12px; flex-wrap: wrap }
+.brief li b { margin-left: auto; color: #40506a; font-size: 13px }
+.brief li strong { display: block; font-size: 15px; margin: 8px 0 3px }
+.brief .actions { margin-top: 18px }
+.brief textarea { padding: 12px; font-size: 14px; resize: none }
+.brief [role=status]:not(:empty) { display: block; margin-top: 9px; font-size: 13px; text-align: right }
+.copied { color: #14674c }
+.clearDesk { padding: 24px 0 }
+.review { border: 1px solid #f5dc97; background: #fff9ea; border-radius: 10px; padding: 14px; overflow-wrap: anywhere }
+.review p, .review blockquote { margin: 6px 0; font-size: 13px; color: #574325 }
+.review blockquote { padding-left: 10px; border-left: 2px solid #c99735 }
+.fields .review label { display: flex; align-items: center; margin-top: 10px }
+.fields .review input { width: 16px; height: 16px; padding: 0; accent-color: var(--blue) }
+@media (max-width: 480px) {
+  dialog, .brief { padding: 16px }
+  .brief .actions button { padding: 10px }
+  .briefSummary { font-size: 12px }
+  .briefSummary span { padding-left: 8px; margin-left: 8px }
+}
+@media (prefers-reduced-motion: reduce) {
+  button { transition: none }
+  .spin { animation: none }
+}

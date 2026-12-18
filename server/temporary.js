@@ -3,7 +3,11 @@ import { connect } from './db.js'
 
 export async function temporaryDesk() {
   const args = process.platform === 'win32' ? [] : ['--nounixsocket']
-  const mongo = await MongoMemoryServer.create({ instance: { args } })
+  // Keep test and demo servers reproducible on hosts with restricted CPU metadata.
+  const mongo = await MongoMemoryServer.create({
+    binary: { version: process.env.MONGOMS_VERSION || '7.0.50' },
+    instance: { args }
+  })
   try {
     const { client, db } = await connect(mongo.getUri('preview'))
     return {

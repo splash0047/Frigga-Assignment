@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { test } from './desk.fixture.js'
 
 test('browse, filter, switch teammate and copy the full desk brief', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
@@ -8,6 +9,7 @@ test('browse, filter, switch teammate and copy the full desk brief', async ({ pa
   await page.evaluate(() => document.fonts.ready)
   if (process.env.CAPTURE) await page.screenshot({ path: 'docs/desk.png', fullPage: true })
   await page.getByText('Shift brief', { exact: true }).click()
+  await page.getByRole('button', { name: 'Plain text' }).click()
   const fullDesk = await page.getByRole('textbox', { name: 'Shift brief' }).inputValue()
   await page.keyboard.press('Escape')
   await page.getByLabel('Switch teammate').selectOption('Mira S.')

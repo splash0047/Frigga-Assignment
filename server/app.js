@@ -30,8 +30,11 @@ export function createApp(db) {
     const issue = await issues.findOne({ number })
     if (!issue) return res.status(404).json({ error: 'Handoff not found.' })
 
-    const conflict = () => res.status(409).json({ error: 'This handoff changed. Review the latest version before saving.' })
-    if (issue.version !== input.version) return conflict()
+    const conflict = current => res.status(409).json({
+      error: 'This handoff changed. Review the latest version before saving.',
+      current
+    })
+    if (issue.version !== input.version) return conflict(issue)
     const canChange = issue.status === 'resolved' ? input.action === 'reopen' : input.action !== 'reopen'
     if (!canChange) {
       return res.status(409).json({ error: 'Only resolved handoffs can be reopened. Other changes require an open handoff.' })
@@ -43,13 +46,13 @@ export function createApp(db) {
     const saved = await issues.findOneAndUpdate(
       { number, version: input.version }, update, { returnDocument: 'after' }
     )
-    if (!saved) return conflict()
+    if (!saved) return conflict(await issues.findOne({ number }))
     res.json(saved)
   })
 
   app.use('/api', (req, res) => res.status(404).json({ error: 'Unknown API route.' }))
   app.use(express.static('dist'))
-  app.use((err, req, res, next) => {
+  app.use((err, req, res, _next) => {
     if (err instanceof ZodError) {
       const first = err.issues[0]
       return res.status(400).json({ error: [first.path.join('.'), first.message].filter(Boolean).join(' – ') })

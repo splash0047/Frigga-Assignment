@@ -13,6 +13,7 @@ export async function request(path = '', data) {
   if (!response.ok || !body) {
     const error = new Error(body?.error || 'Could not load the shift log. Please retry.')
     error.status = response.status
+    error.current = body?.current
     throw error
   }
   return body

@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { CalendarDays, ChevronDown, ClipboardList, Headphones, Plus, RefreshCw, X } from 'lucide-react'
 import '@fontsource-variable/dm-sans'
 import { members } from '../team.js'
-import { request } from './api.js'
+import { useDesk } from './useDesk.js'
+import { reviewChanges } from './review.js'
 import { emptyFilters, matches } from './desk.js'
-import { Brief, Editor } from './Forms.jsx'
+import { Editor } from './Forms.jsx'
+import { Brief } from './Brief.jsx'
 import { Avatar } from './Parts.jsx'
 import { Queue } from './Queue.jsx'
 import { Detail } from './Detail.jsx'
@@ -13,16 +15,13 @@ import logo from './logo.svg'
 import './style.css'
 
 function App() {
-  const [items, setItems] = useState([])
+  const { items, loaded, busy, now, error, setError, refresh, write } = useDesk()
   const [actor, setActor] = useState(() => {
     const saved = localStorage.getItem('handoff-member')
     return members.includes(saved) ? saved : members[0]
   })
-  const [now, setNow] = useState(Date.now)
-  const [busy, setBusy] = useState(true)
-  const [loaded, setLoaded] = useState(false)
-  const [error, setError] = useState('')
-  const [mode, setMode] = useState('')
+  const [dialog, setDialog] = useState(null)
+  const mode = dialog?.mode
   const [tab, setTab] = useState('Open')
   const [query, setQuery] = useState('')
   const [filters, setFilters] = useState(emptyFilters)
@@ -40,26 +39,6 @@ function App() {
   const item = visible.find(row => row.number === selected) || visible[0]
   const draftKey = actor + '-' + item?.number
 
-  async function refresh() {
-    setBusy(true)
-    setError('')
-    try {
-      setItems(await request())
-      setLoaded(true)
-      setNow(Date.now())
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  useEffect(() => {
-    refresh()
-    const timer = setInterval(() => setNow(Date.now()), 30000)
-    return () => clearInterval(timer)
-  }, [])
-
   function clear() {
     setQuery('')
     setFilters(emptyFilters)
@@ -67,7 +46,13 @@ function App() {
 
   function show(mode) {
     setError('')
-    setMode(mode)
+    const base = mode === 'new' ? null : item
+    setDialog(mode ? { mode, base, values: base } : null)
+  }
+
+  async function openBrief() {
+    // Do not hand over stale information if the desk cannot be reached.
+    if (await refresh()) setDialog({ mode: 'brief' })
   }
 
   function pick(number) {
@@ -84,32 +69,25 @@ function App() {
       return
     }
 
-    setBusy(true)
-    setError('')
-    const creating = mode === 'new'
+    const issue = dialog ? dialog.base : item
     try {
-      const saved = creating
-        ? await request('', { actor, ...data })
-        : await request('/' + item.number, { actor, version: item.version, action: mode, ...data })
-      setItems(prev => [saved, ...prev.filter(row => row.number !== saved.number)])
-      if (creating || mode === 'resolve' || mode === 'reopen' ||
+      const saved = await write(issue, issue ? { actor, action: mode, ...data } : { actor, ...data })
+      if (!issue || mode === 'resolve' || mode === 'reopen' ||
         (tab === 'Mine' && saved.owner !== actor) || !matches(saved, query, filters)) {
         clear()
         setTab(saved.status === 'resolved' ? 'Resolved' : 'Open')
       }
       pick(saved.number)
-      setNow(Date.now())
       show('')
       return true
     } catch (err) {
-      if (err.status === 409 || err.status === 404) {
-        setMode('')
-        await refresh()
+      if (dialog && err.current) {
+        setError('')
+        setDialog(reviewChanges(mode, issue, data, err.current))
+      } else if (err.status === 404) {
+        setDialog(null)
       }
-      setError(err.message)
       return false
-    } finally {
-      setBusy(false)
     }
   }
 
@@ -146,7 +124,7 @@ function App() {
           })}</div>
         </div>
         <div className="line commands">
-          <button disabled={!loaded || busy} onClick={() => show('brief')}><ClipboardList /> Shift brief</button>
+          <button disabled={!loaded || busy} onClick={openBrief}><ClipboardList /> Shift brief</button>
           <button className="primary" disabled={!loaded || busy} onClick={() => show('new')}><Plus /> New handoff</button>
         </div>
       </div>
@@ -165,7 +143,7 @@ function App() {
             : <div className="panel empty blank"><ClipboardList size={32} />Select a handoff to see details</div>}
         </div>}
       {mode === 'brief' ? <Brief open={open} close={() => show('')} /> : mode &&
-        <Editor {...{ mode, filters, save, busy, error }} item={mode === 'new' ? null : item} close={() => show('')} />}
+        <Editor {...{ dialog, filters, save, busy, error }} close={() => show('')} />}
     </main>
   </>
 }

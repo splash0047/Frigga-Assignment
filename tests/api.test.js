@@ -36,7 +36,7 @@ test('create, claim, edit, note, resolve and reopen persist with a history', asy
   const { body: first } = await create()
   assert.equal(first.title, 'Missed emails')
   const { body: claimed } = await change(first, { action: 'assign', owner: actor }).expect(200)
-  const { context, ...fields } = sample
+  const { context: _context, ...fields } = sample
   const { body: edited } = await change(claimed, { ...fields, owner: actor, priority: 'Low', action: 'edit' }).expect(200)
   const { body: noted } = await change(edited, { action: 'note', message: 'No backlog.' }).expect(200)
   const { body: done } = await change(noted, { action: 'resolve', message: 'Fixed SPF.' }).expect(200)
@@ -80,9 +80,22 @@ test('two competing claims produce exactly one new event', async () => {
   const stored = await db.collection('issues').findOne({ number: body.number })
   assert.equal(stored.owner, results.find(r => r.status === 200).body.owner)
   assert.equal(stored.history.length, 2)
+  const conflict = results.find(r => r.status === 409).body
+  assert.equal(conflict.current.owner, stored.owner)
+  assert.equal(conflict.current.version, 2)
 })
 
 test('concurrent inserts receive distinct desk numbers', async () => {
   const responses = await Promise.all(Array.from({ length: 8 }, create))
   assert.equal(new Set(responses.map(r => r.body.number)).size, 8)
+})
+
+test('a stale edit returns the newest issue and cannot overwrite its owner', async () => {
+  const { body: first } = await create()
+  const { body: saved } = await change(first, { action: 'assign', owner: actor }).expect(200)
+  const { context: _context, ...fields } = sample
+  const { body: conflict } = await change(first, { ...fields, action: 'edit', title: 'New title' }).expect(409)
+  assert.deepEqual(conflict.current, saved)
+  const { body: rows } = await api.get(route).expect(200)
+  assert.deepEqual(rows, [saved])
 })

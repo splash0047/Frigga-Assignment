@@ -1,4 +1,3 @@
-import { connect } from './db.js'
 import { createSchema, insertIssue, makeChange } from './issues.js'
 import { members } from '../team.js'
 
@@ -40,13 +39,4 @@ export async function seed(db) {
     }
   }
   return true
-}
-
-if (import.meta.main) {
-  const { client, db } = await connect()
-  try {
-    console.log(await seed(db) ? 'Added eight example handoffs.' : 'Skipped. The desk already has handoffs.')
-  } finally {
-    await client.close()
-  }
 }

@@ -30,7 +30,7 @@ export function newIssue({ actor, context, ...fields }, number, date = new Date(
 
 // Keep the activity and current state in one document so each change is atomic.
 export function makeChange(issue, input, date = new Date()) {
-  const { action, actor, message, version, ...fields } = input
+  const { action, actor, message, version: _version, ...fields } = input
   const event = { actor, date }
   switch (action) {
     case 'note':

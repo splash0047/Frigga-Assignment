@@ -9,6 +9,7 @@ export async function connect(uri = process.env.MONGODB_URI || 'mongodb://127.0.
     await client.connect()
     const db = client.db()
     await db.collection('issues').createIndex({ number: 1 }, { unique: true })
+    await db.collection('issues').createIndex({ updatedAt: -1, number: -1 })
     return { client, db }
   } catch (error) {
     await client.close()

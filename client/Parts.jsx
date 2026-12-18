@@ -22,14 +22,14 @@ export function Time({ date, now }) {
   return <time dateTime={date} title={new Date(date).toLocaleString()}>{age(date, now)}</time>
 }
 
-export function Modal({ title, close, children, busy }) {
+export function Modal({ title, close, children, busy, className }) {
   const ref = useRef()
   useEffect(() => {
     const dialog = ref.current
     dialog.showModal()
     return () => dialog.close()
   }, [])
-  return <dialog ref={ref} aria-labelledby="modalTitle" onCancel={event => {
+  return <dialog className={className} ref={ref} aria-labelledby="modalTitle" onCancel={event => {
     event.preventDefault()
     if (!busy) close()
   }}>

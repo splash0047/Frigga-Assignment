@@ -9,9 +9,12 @@ export function matches(item, query, filters) {
     Object.entries(filters).every(([key, value]) => !value || (item[key] ?? 'Unassigned') === value)
 }
 
+export function byPriority(open) {
+  return [...open].sort((a, b) => priorities.indexOf(a.priority) - priorities.indexOf(b.priority))
+}
+
 export function buildBrief(open) {
-  const sorted = [...open].sort((a, b) => priorities.indexOf(a.priority) - priorities.indexOf(b.priority))
-  return sorted.map(issue => [
+  return byPriority(open).map(issue => [
     '#' + issue.number + ' [' + issue.priority + '] ' + issue.title,
     issue.area + ' · ' + (issue.owner || 'Unassigned'),
     'Next: ' + issue.nextStep
