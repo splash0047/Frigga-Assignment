@@ -34,7 +34,7 @@ The note editor clears only when the save succeeds. This check covers a request 
 
 ## Automated checks
 
-Run these in a second terminal from the project root. Playwright starts a separate demo on port 4180.
+Run these in a second terminal from the project root. Playwright starts each case with a freshly seeded temporary desk and an automatically assigned local port.
 
 ```sh
 npm test

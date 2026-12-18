@@ -1,97 +1,112 @@
 # Handoff
 
-A shift log for a small support desk. A teammate picking up an unfinished issue needs three things quickly. What happened? Who owns it? What should I try next?
+A MERN shift log for small support teams. When the next person takes over a payment incident, they can see who owns it, what the team has tried and what to check next.
 
-Handoff keeps those answers together. At the end of a shift, **Shift brief** copies the next step for every open issue, highest priority first. A personal filter cannot accidentally leave someone else's issue out of the brief.
+[Watch the 33-second demo](docs/Handoff-Walkthrough.mp4) · [Mobile view](docs/mobile.png) · [Run the checks](#verification) · [Code0 review](#ai-development-experience)
 
-![The support desk with a payment issue selected, its next step and recent activity](docs/desk.png)
+![Handoff showing the open queue, payment issue and next step](docs/desk.png)
 
-[Phone layout](docs/mobile.png) · [33-second walkthrough](docs/Handoff-Walkthrough.mp4)
+## Run the demo
 
-## Try it locally
-
-Use Node.js 24 with npm. From the project root, run the following commands.
+Use Node.js 24 and npm. In a fresh checkout, run the following from the repository root.
 
 ```sh
 npm ci
 npm run demo
 ```
 
-Open [127.0.0.1:4100](http://127.0.0.1:4100). The first run downloads a MongoDB server binary and starts a temporary database with eight fictional issues. Ctrl+C stops the demo. Starting it again resets the examples. No database account or API keys are needed.
+Open [127.0.0.1:4100](http://127.0.0.1:4100). The first launch downloads a temporary MongoDB 7.0.50 server binary, roughly 85 MB on Linux. No account or API key is required. Stopping the demo with Ctrl+C discards its data. Restart for a fresh set of eight fictional handoffs.
 
-If the download is blocked, set the environment variable `MONGOMS_SYSTEM_BINARY` to the full path of a compatible local `mongod` executable, or follow the persistent setup below.
+If the download is blocked, set `MONGOMS_SYSTEM_BINARY` to the path of a compatible local `mongod` executable or use the [persistent setup](#keep-data-between-runs).
 
-### A two-minute tour
+## A two-minute review
 
-1. Open **Password reset links expiring early**. Choose **Pia C.** beside Owner, then open **Mine**. The issue now belongs to the current teammate.
-2. Add a note about the clock on the auth worker. Enter posts the note. Shift+Enter inserts a line break.
-3. Use the pencil to correct the next step. Mark the issue resolved and record what fixed it. Find it under **Resolved** and reopen it if a second report arrives.
-4. Filter by area or priority. Search also checks issue numbers, owners, next steps and notes. Open **Shift brief** to copy the full open queue.
-5. Use **New handoff** to add an issue. Context and the next step are required. An owner is optional.
+1. **Take over an issue.** Find *Password reset links expiring early*. Assign it to Pia C. and open Mine. Add a note with Enter. Shift+Enter inserts a line break.
+2. **Hand over the whole desk.** Open Shift brief while viewing Mine. The app fetches a fresh copy of every open issue, including unassigned work. Preview the priorities, then copy the brief or download the same text. The video shows the earlier plain-text view.
+3. **Try competing edits.** Open the same issue in two tabs. Edit the next step in both, then save one tab followed by the other. The second tab shows the latest saved value and keeps its draft. Review the difference before saving again.
+4. **Close the loop.** Record a resolution. Reopen the issue with a new next step if the problem returns. Both events stay in the timeline.
+
+Search matches numbers, titles, owners, areas, next steps and notes. Filters combine area, priority and owner. A teammate picker lets one person demonstrate both sides of a handover.
 
 ## Keep data between runs
 
-Start MongoDB locally or provide a dedicated MongoDB database URI. The default is `mongodb://127.0.0.1:27017/handoff`. To override it, copy `.env.example` to `.env` and edit `MONGODB_URI`. Keep that file private.
+Start a local MongoDB instance or use a dedicated database. The default URI is `mongodb://127.0.0.1:27017/handoff`. To override it, copy `.env.example` to `.env` and change `MONGODB_URI`. Keep that file private.
 
-```sh
-npm ci
-npm run seed
-npm run dev
-```
-
-The seed step is optional. It skips a desk that already has issues. Open [localhost:5173](http://localhost:5173) for React development. Vite proxies `/api` to Express on port 4000. If you change that port, update the proxy in `vite.config.js` as well.
-
-To serve the built client and API together, stop the dev servers and run the following.
-
-```sh
-npm run build
-npm start
-```
-
-Open [127.0.0.1:4000](http://127.0.0.1:4000). The server binds to the local machine. The demo and test commands use separate temporary databases even if a persistent database is configured.
-
-## How it works
-
-| Part | Responsibility |
+| Command | Purpose |
 | --- | --- |
-| React 19, Vite and CSS | `client/main.jsx` holds desk state. Queue, Detail and Forms render the list, activity and dialogs. DM Sans is served locally. Icons come from Lucide. |
-| Fetch | `client/api.js` sends JSON to the same origin and turns failed responses into messages. |
-| Node.js and Express 5 | `server/app.js` handles HTTP and status codes. `server/issues.js` validates input with Zod and builds MongoDB updates. |
-| MongoDB | The official Node driver stores one document per issue, including activity. A counter assigns desk numbers and a unique index enforces them. |
-| Shared choices | `team.js` defines the fictional roster, areas and priorities used by the UI and server. |
+| `npm ci` | Install the locked dependencies. |
+| `npm run seed` | Optional. Add sample records to an empty desk. An existing desk is left alone. |
+| `npm run dev` | Serve the React client at [localhost:5173](http://localhost:5173). Vite proxies API calls to Express on port 4000. |
+| `npm run build` then `npm start` | After stopping the dev servers, serve the built client and API together at [127.0.0.1:4000](http://127.0.0.1:4000). |
+
+If you change `PORT` during development, also change the proxy in [vite.config.js](vite.config.js). Tests and the temporary demo ignore the persistent database URI.
+
+## Architecture
+
+| Layer | Responsibilities |
+| --- | --- |
+| React 19 and Vite | [App](client/main.jsx) owns the selection, filters, author and drafts. [useDesk](client/useDesk.js) loads the desk and handles writes. The interface uses CSS, locally served DM Sans and Lucide icons. |
+| Node.js and Express 5 | [Routes](server/app.js) map HTTP requests to [Zod schemas and update builders](server/issues.js). The browser and server share the roster, areas and priorities in [team.js](team.js). |
+| MongoDB | The official driver stores one document per issue, including its activity. An atomic counter allocates issue numbers. A unique index enforces them and a compound index supports queue order. |
+
+### Why the version travels with every change
+
+Two tabs can read the same version before either saves. The database must check that version at the moment it writes. A check in JavaScript alone leaves time for another writer to slip in.
+
+```mermaid
+sequenceDiagram
+    participant A as First tab
+    participant B as Second tab
+    participant API as Express
+    participant DB as MongoDB
+    A->>API: Assign issue 1005 at version 3
+    API->>DB: Match number and version, change owner, append event
+    DB-->>API: Saved version 4
+    API-->>A: 200 with updated issue
+    B->>API: Edit issue 1005 at version 3
+    API->>DB: Read current issue
+    DB-->>API: Version 4
+    API-->>B: 409 with current issue
+    B->>B: Review draft before retrying
+```
+
+If a version changes between the API read and the write, the conditional write matches nothing and the API returns the same conflict. The [editor](client/review.js) compares the original, draft and latest values. It brings in changes to untouched fields and flags competing edits. A changed status blocks the old form and leaves the text available to copy.
 
 ### API
 
-| Request | Behavior |
-| --- | --- |
-| GET `/api/issues` | Return the desk, most recently updated first. |
-| POST `/api/issues` | Create an open issue. Supply title, area, priority, owner (or null), actor, context and nextStep. Returns 201. |
-| PATCH `/api/issues/:number` | Supply actor, the last seen version, an action and its fields. Returns the updated document. |
+| Method | Path | Result |
+| --- | --- | --- |
+| GET | `/api/issues` | All issues, most recently updated first. |
+| POST | `/api/issues` | Create an open issue from title, area, priority, owner or null, actor, context and nextStep. Returns 201. |
+| PATCH | `/api/issues/:number` | Send actor, version, action and the action fields. Returns 200 with the saved issue. |
 
-An open issue accepts `assign` with an owner, `note` or `resolve` with a message, and `edit` with the complete editable fields (title, area, priority, owner and nextStep). A resolved issue only accepts `reopen` with a fresh nextStep. Keeping resolved issues preserves the history.
+Open issues accept `assign` (owner), `note` or `resolve` (message), and `edit` (title, area, priority, owner, nextStep). Resolved issues accept `reopen` with a new nextStep.
 
-**Example** — If two tabs read version 3, both can try to claim the same issue. MongoDB matches the issue number and version in one write. The first claim sets the owner, appends the event and increments the version to 4. The second write can no longer match version 3. The API returns 409 and the UI reloads the desk. Unsent note drafts stay in memory for their author and issue.
-
-Invalid fields or malformed JSON return 400, a missing issue returns 404, and an oversized request returns 413. Database failures return a generic 500 message. Unknown fields are rejected before writing.
+Malformed JSON, unknown fields and invalid values return 400. Other responses include 404 for a missing issue, 409 for a stale version or invalid transition, 413 for an oversized body and 500 for a database error. [Executable request examples](tests/api.test.js) cover the lifecycle and failure paths.
 
 ## Verification
 
+After `npm ci`, install Chromium once and run the full check.
+
 ```sh
-npm test
 npx playwright install chromium
-npm run test:browser
+npm run check
 ```
 
-- Six Node and Supertest tests exercise a real temporary MongoDB server, including validation, lifecycle rules, concurrent inserts, competing claims and safe seeding.
-- One Node unit test checks shift-brief priority order, the unassigned label and whether the queue stays in its original order.
-- Seven Playwright tests exercise Chromium on desktop and at a phone viewport. They cover the clipboard, filters, ownership, failed writes, note persistence, editing, reopening, conflicting updates and a failed initial request.
-- Set `CHROMIUM_PATH` to use a local Chromium executable instead of the Playwright download. The browser tests build the app and start their own server on port 4180.
+| Check | Coverage |
+| --- | --- |
+| `npm run lint` | Oxlint with React rules. Warnings fail the check. |
+| `npm test` | Seven API and database tests plus three unit tests for ordering and editing conflicts. |
+| `npm run test:browser` | Production build and twelve Playwright tests covering desktop, mobile, validation, stale edits, downloads, clipboard and network failures. |
+| `npm audit` | Separate dependency audit against npm's current advisories. |
+
+Each browser test starts with a freshly seeded desk and a dynamically allocated loopback port. To reuse an installed browser, set `CHROMIUM_PATH` to its executable. For a failing browser test, inspect the Playwright trace under `test-results/`.
 
 ## Limits
 
-This is a single trusted desk for local use. The teammate picker changes the displayed author. Anyone with access can select any teammate. Authentication and authorization are needed before exposing it to real users. Use fictional data.
+This is a local demo for a trusted desk. Anyone with access can select a teammate. A shared deployment would need authenticated identities and server-side permissions.
 
-The client loads all issues and embedded history. For a larger desk, paginate the queue and load activity on demand. Changes from another tab appear on refresh or after a conflicting save. Note drafts disappear on page reload. A conflicting edit dialog closes and must be filled in again.
+The client loads all issues and embedded history. A high-volume desk would need pagination and separate history retrieval. Updates appear on refresh, on opening a brief or when a write conflicts. An open brief is a snapshot. Unsaved drafts live in memory and disappear on page reload.
 
 ## AI development experience
 
