@@ -83,7 +83,8 @@ npm run test:browser
 ```
 
 - Six Node and Supertest tests exercise a real temporary MongoDB server, including validation, lifecycle rules, concurrent inserts, competing claims and safe seeding.
-- Five Playwright tests exercise Chromium on desktop and at a phone viewport. They cover the clipboard, filters, ownership, note persistence, editing, reopening, conflicting updates and a failed initial request.
+- One Node unit test checks shift-brief priority order, the unassigned label and whether the queue stays in its original order.
+- Seven Playwright tests exercise Chromium on desktop and at a phone viewport. They cover the clipboard, filters, ownership, failed writes, note persistence, editing, reopening, conflicting updates and a failed initial request.
 - Set `CHROMIUM_PATH` to use a local Chromium executable instead of the Playwright download. The browser tests build the app and start their own server on port 4180.
 
 ## Limits
@@ -92,8 +93,20 @@ This is a single trusted desk for local use. The teammate picker changes the dis
 
 The client loads all issues and embedded history. For a larger desk, paginate the queue and load activity on demand. Changes from another tab appear on refresh or after a conflicting save. Note drafts disappear on page reload. A conflicting edit dialog closes and must be filled in again.
 
-## Development tools
+## AI development experience
 
-OpenAI Codex assisted with the initial implementation, test automation and documentation. The walkthrough uses the running app and fictional data.
+The project used OpenAI Codex for implementation, test automation and documentation. A [Code0](https://marketplace.visualstudio.com/items?itemName=frigga.code0) review in VS Code used OpenRouter and the local checkout. The repository was not indexed in Code0 at the time. Code0 traced the code and suggested checks. Codex adapted those suggestions into tests and ran them separately.
 
-The required Code0 review is still pending. [Three proposed review tasks](docs/code0.md) describe what to investigate and how to check the results. They are a plan, not evidence of completed Code0 sessions.
+### 1. Two people claim the same issue
+
+Code0 pointed out the gap between reading an issue and saving it. An early version check alone leaves that gap open. The MongoDB write in [server/app.js](server/app.js) also matches the version. In a two-tab test the first change returned 200, the second returned 409, and the refreshed tab showed the first owner with one new event. The existing write logic held up.
+
+### 2. A personal filter could hide work at handover
+
+Code0 suggested testing deliberately unsorted issues. Its proposal placed unassigned work in **Mine**, which only lists the selected teammate’s issues. The **brief** has a different scope. The browser test compared the brief from Mine with Open. Both contained the same six open issues, including the unassigned one, and excluded both resolved issues. The [unit test](tests/brief.test.js) also caught a deliberately removed sort in a temporary copy.
+
+### 3. A note fails to save offline
+
+Code0 suggested simulating a network failure. Its sample targeted the initial list request. The [browser test](tests/ui.spec.js) instead waits for the desk to load and takes the browser offline for the note PATCH. The draft stayed in the editor and the timeline stayed unchanged. After reconnecting, retrying once and reloading, exactly one copy appeared in activity.
+
+[Reproduce the three checks](docs/code0.md)

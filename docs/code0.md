@@ -1,27 +1,45 @@
-# Code0 review plan
+# Reproducing the Code0 review
 
-These are proposed activities. No Code0 sessions have been recorded yet.
+The [README](../README.md#ai-development-experience) summarizes the review and the automated results. These steps let a reviewer check the same behavior manually. Use two desktop browser tabs and a fresh demo with fictional data.
 
-Open just this repository in VS Code and use the [Code0 extension from Frigga](https://marketplace.visualstudio.com/items?itemName=frigga.code0). Confirm the publisher and the workspace being indexed. Keep secrets and unrelated repositories out of the review.
+```sh
+npm ci
+npm run demo
+```
 
-## 1. Trace a competing claim
+Open [the temporary desk](http://127.0.0.1:4100). Stop and restart the demo between checks to restore the seed data.
 
-Ask Code0 to follow the owner selector from `client/Detail.jsx` through Express to MongoDB. Ask where a second update could slip between a read and a write and which condition prevents it.
+## 1. Competing owners
 
-Independently open two tabs before changing an owner. Save one tab, then change the owner from the stale tab. Inspect the second PATCH in the browser Network panel. Check the response code, the owner after refresh and the number of new activity entries. Compare with the competing-claims test in `tests/api.test.js`.
+1. Open **Weekly report shows UTC dates** in both tabs before changing the owner. Both should show Zoya A.
+2. Open the Network panel in each tab. Change the first tab's owner to Dev K. and wait for the save. Change the second tab's owner to Mira S. without refreshing.
+3. Inspect the two PATCH responses. Expect 200 followed by 409. The second tab should refresh automatically and show Dev K. with one additional activity entry.
 
-## 2. Check the shift brief for missing issues
+The selector in [Detail.jsx](../client/Detail.jsx) passes the new owner to [main.jsx](../client/main.jsx), which includes the last seen version. The server checks that version again in the MongoDB write. The [update document](../server/issues.js) increments the version and adds the activity in that same write.
 
-Ask Code0 to trace `buildBrief` and suggest a small regression test for priority order, unassigned work and excluded resolved issues. Review its example and write or adapt a test in `tests/brief.test.js`.
+## 2. A desk-wide brief
 
-Use the seeded demo. Compare the brief under Mine and Open. Check the first and last priorities, the unassigned entry and both resolved titles. Run `npm test` and inspect the assertions. Check that removing the sort makes the new test fail with deliberately out-of-order inputs, then restore the sort.
+1. Open **Shift brief** from Open and copy the text. Close it, switch to Mira S., then open Mine. Only the duplicate payment issue appears in her queue.
+2. Open the brief again and compare both copies. Both should contain the six open entries, High first and Low last. Check for the unassigned password reset issue. Neither **Missing invite emails** nor **SSO redirect loop** should appear.
 
-## 3. Test a failed note submission
+The full list of open issues is selected in [main.jsx](../client/main.jsx). [buildBrief](../client/desk.js) receives that list and sorts a copy. The seeded order can mask a missing sort, so [the unit test](../tests/brief.test.js) supplies Low, High, Medium in that order.
 
-Ask Code0 to identify what happens when posting a note loses its connection and propose a Playwright test for retrying it. Look at `client/main.jsx`, `client/api.js` and `tests/ui.spec.js`.
+## 3. A failed note
 
-Independently open the desk, enter a note, switch the browser Network panel to Offline and post. Put it back online. Verify that the draft survives the failure, retry and refresh. Count the saved notes. Review the proposed test and run `npm run test:browser`.
+1. Open **Nightly export stuck at 90%** and type a distinct note.
+2. In the browser Network panel, choose Offline. Post the note. Check that the PATCH to the numbered issue fails, a connection alert appears, the draft is intact and activity has no new entry.
+3. Restore the connection. Post once, refresh and open the same issue again. Check that the saved note appears exactly once in activity.
 
-## Record each session after completing it
+The note editor clears only when the save succeeds. This check covers a request that fails before reaching the server. A lost response after a successful write would be a different failure.
 
-For each activity, add a short entry to the README in your own words. Include the problem, what Code0 suggested, what you checked yourself, and the outcome. Name the file, test or observation that supports the outcome. Record rejected suggestions too. Do not claim a change or result you could not reproduce.
+## Automated checks
+
+Run these in a second terminal from the project root. Playwright starts a separate demo on port 4180.
+
+```sh
+npm test
+npx playwright install chromium
+npm run test:browser
+```
+
+The [API tests](../tests/api.test.js) check MongoDB state after competing requests. The [browser tests](../tests/ui.spec.js) check the visible results, including the owner on the stale tab, the copied brief and the saved activity after a retry.
