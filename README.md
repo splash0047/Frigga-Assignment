@@ -2,13 +2,13 @@
 
 A MERN shift log for small support teams. When the next person takes over a payment incident, they can see who owns it, what the team has tried and what to check next.
 
-[Watch the 33-second demo](docs/Handoff-Walkthrough.mp4) · [Mobile view](docs/mobile.png) · [Run the checks](#verification) · [Code0 review](#ai-development-experience)
+[Watch the 33-second demo](docs/Handoff-Walkthrough.mp4) · [Mobile view](docs/mobile.png) · [Shift brief](docs/brief.png) · [Code0 review](#ai-development-experience) · [Build and test results](https://github.com/splash0047/Frigga-Assignment/actions/workflows/verify.yml)
 
 ![Handoff showing the open queue, payment issue and next step](docs/desk.png)
 
 ## Run the demo
 
-Use Node.js 24 and npm. In a fresh checkout, run the following from the repository root.
+Use Node.js 24 and npm. In a fresh checkout, run the following from the project root.
 
 ```sh
 npm ci
@@ -17,16 +17,16 @@ npm run demo
 
 Open [127.0.0.1:4100](http://127.0.0.1:4100). The first launch downloads a temporary MongoDB 7.0.50 server binary, roughly 85 MB on Linux. No account or API key is required. Stopping the demo with Ctrl+C discards its data. Restart for a fresh set of eight fictional handoffs.
 
-If the download is blocked, set `MONGOMS_SYSTEM_BINARY` to the path of a compatible local `mongod` executable or use the [persistent setup](#keep-data-between-runs).
+If the download is blocked, set `MONGOMS_SYSTEM_BINARY` to a compatible local `mongod` executable or use the [persistent setup](#keep-data-between-runs).
 
 ## A two-minute review
 
-1. **Take over an issue.** Find *Password reset links expiring early*. Assign it to Pia C. and open Mine. Add a note with Enter. Shift+Enter inserts a line break.
-2. **Hand over the whole desk.** Open Shift brief while viewing Mine. The app fetches a fresh copy of every open issue, including unassigned work. Preview the priorities, then copy the brief or download the same text. The video shows the earlier plain-text view.
-3. **Try competing edits.** Open the same issue in two tabs. Edit the next step in both, then save one tab followed by the other. The second tab shows the latest saved value and keeps its draft. Review the difference before saving again.
+1. **Take over an issue.** Select Pia C. in the teammate picker. Find *Password reset links expiring early*. Assign it to Pia C. and open Mine. Add a note with Enter. Shift+Enter inserts a line break.
+2. **Hand over the whole desk.** Open Shift brief while viewing Mine. The app fetches a fresh copy of every open issue, including unassigned work. Preview the priorities, then copy the brief or download the same text.
+3. **Try competing edits.** Open the same issue in two tabs. Edit the next step in both, then save one tab followed by the other. The second tab shows the saved value alongside its draft. Review the difference before saving again.
 4. **Close the loop.** Record a resolution. Reopen the issue with a new next step if the problem returns. Both events stay in the timeline.
 
-Search matches numbers, titles, owners, areas, next steps and notes. Filters combine area, priority and owner. A teammate picker lets one person demonstrate both sides of a handover.
+Search matches numbers, titles, owners, areas, next steps and notes. The filters combine area, priority and owner. A teammate picker lets one person demonstrate both sides of a handover.
 
 ## Keep data between runs
 
@@ -70,7 +70,7 @@ sequenceDiagram
     B->>B: Review draft before retrying
 ```
 
-If a version changes between the API read and the write, the conditional write matches nothing and the API returns the same conflict. The [editor](client/review.js) compares the original, draft and latest values. It brings in changes to untouched fields and flags competing edits. A changed status blocks the old form and leaves the text available to copy.
+If a version changes between the API read and the write, the conditional write matches nothing and the API returns the same conflict. The [editor](client/review.js) compares the original, draft and latest values. It brings in changes to untouched fields and flags competing edits. A changed status blocks the old form and leaves the text available to copy. [See an example](docs/conflict.png).
 
 ### API
 
@@ -100,7 +100,7 @@ npm run check
 | `npm run test:browser` | Production build and twelve Playwright tests covering desktop, mobile, validation, stale edits, downloads, clipboard and network failures. |
 | `npm audit` | Separate dependency audit against npm's current advisories. |
 
-Each browser test starts with a freshly seeded desk and a dynamically allocated loopback port. To reuse an installed browser, set `CHROMIUM_PATH` to its executable. For a failing browser test, inspect the Playwright trace under `test-results/`.
+Each browser test starts with an isolated, freshly seeded desk and a dynamically allocated loopback port. To reuse an installed browser, set `CHROMIUM_PATH` to its executable. For a failing browser test, inspect the Playwright trace under `test-results/`.
 
 ## Limits
 
@@ -114,11 +114,11 @@ The project used OpenAI Codex for implementation, test automation and documentat
 
 ### 1. Two people claim the same issue
 
-Code0 pointed out the gap between reading an issue and saving it. An early version check alone leaves that gap open. The MongoDB write in [server/app.js](server/app.js) also matches the version. In a two-tab test the first change returned 200, the second returned 409, and the refreshed tab showed the first owner with one new event. The existing write logic held up.
+Code0 pointed out the gap between reading an issue and saving it. An early version check alone leaves that gap open. The MongoDB write in [server/app.js](server/app.js) also matches the version. In a [two-tab test](tests/ui.spec.js) the first change returned 200, the second returned 409, and the refreshed tab showed the first owner with one new event. The existing write logic held up.
 
 ### 2. A personal filter could hide work at handover
 
-Code0 suggested testing deliberately unsorted issues. Its proposal placed unassigned work in **Mine**, which only lists the selected teammate’s issues. The **brief** has a different scope. The browser test compared the brief from Mine with Open. Both contained the same six open issues, including the unassigned one, and excluded both resolved issues. The [unit test](tests/brief.test.js) also caught a deliberately removed sort in a temporary copy.
+Code0 suggested testing deliberately unsorted issues. Its proposal placed unassigned work in **Mine**, which only lists the selected teammate’s issues. The **brief** has a different scope. The [browser test](tests/ui.spec.js) compared the brief from Mine with Open. Both contained the same six open issues, including the unassigned one, and excluded both resolved issues. The [unit test](tests/brief.test.js) also caught a deliberately removed sort in a temporary copy.
 
 ### 3. A note fails to save offline
 
