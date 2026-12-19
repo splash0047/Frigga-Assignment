@@ -6,3 +6,6 @@ playwright-report/
 test-results/
 *.log
 .DS_Store
+
+# Local Netlify project link and build cache
+.netlify/

@@ -47,7 +47,13 @@ Connect the repository root and deploy from main. [netlify.toml](netlify.toml) b
 
 Set `MONGODB_URI` in Netlify's environment variables for Functions in the production context. Use a hosted MongoDB database reachable from the function, with a database name in the URI and a user with read/write and index creation privileges on that database. A localhost URI only works on your own computer. Keep the URI out of Git, browser code and Vite variables. Redeploy after changes.
 
-Open `/api/issues` on the published site. A fresh browser should receive a JSON array of eight examples. An HTML 404 means the function or rewrite is missing. For a JSON 503, check the function log, database credentials and network access.
+Before sharing the URL, verify the deployment in a fresh browser profile.
+
+1. Confirm that the published commit in Netlify matches the latest commit on main. A failed build leaves the previous version online.
+2. Open `/api/issues` on the published site. Expect HTTP 200 and a JSON array of eight examples. An HTML 404 indicates a missing function or rewrite. For a JSON 503, check that the Atlas cluster is running, then check the function log, database credentials and network access.
+3. Open the app in the same browser, claim an issue and refresh. The new owner should persist. In a separate browser profile, the original examples should remain unchanged.
+
+Use a dedicated database user with `readWrite` on the demo database only. If Netlify flags the local URI from `.env.example` during secret scanning, replace the production value with the hosted database URI and redeploy. Keep secret scanning enabled.
 
 Each browser gets a temporary desk through an HTTP-only cookie. Tabs in that browser share the desk. The API checks expiry after 24 hours and limits each desk to 100 write attempts. MongoDB TTL indexes clean up expired records in `demoDesks` and `demoIssues`. Use fictional data only. These limits do not prevent repeated creation of new desks.
 
