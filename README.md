@@ -41,6 +41,16 @@ Start a local MongoDB instance or use a dedicated database. The default URI is `
 
 If you change `PORT` during development, also change the proxy in [vite.config.js](vite.config.js). Tests and the temporary demo ignore the persistent database URI.
 
+## Deploy a temporary demo on Netlify
+
+Connect the repository root and deploy from main. [netlify.toml](netlify.toml) builds the React client and forwards `/api/*` to the [Express function](netlify/functions/api.mjs). The function reuses a MongoDB connection pool across warm requests.
+
+Set `MONGODB_URI` in Netlify's environment variables for Functions in the production context. Use a hosted MongoDB database reachable from the function, with a database name in the URI and a user with read/write and index creation privileges on that database. A localhost URI only works on your own computer. Keep the URI out of Git, browser code and Vite variables. Redeploy after changes.
+
+Open `/api/issues` on the published site. A fresh browser should receive a JSON array of eight examples. An HTML 404 means the function or rewrite is missing. For a JSON 503, check the function log, database credentials and network access.
+
+Each browser gets a temporary desk through an HTTP-only cookie. Tabs in that browser share the desk. The API checks expiry after 24 hours and limits each desk to 100 write attempts. MongoDB TTL indexes clean up expired records in `demoDesks` and `demoIssues`. Use fictional data only. These limits do not prevent repeated creation of new desks.
+
 ## Architecture
 
 | Layer | Responsibilities |
@@ -96,7 +106,7 @@ npm run check
 | Check | Coverage |
 | --- | --- |
 | `npm run lint` | Oxlint with React rules. Warnings fail the check. |
-| `npm test` | Seven API and database tests plus three unit tests for ordering and editing conflicts. |
+| `npm test` | Seven API and database tests, three Netlify integration tests and three unit tests for ordering and editing conflicts. |
 | `npm run test:browser` | Production build and twelve Playwright tests covering desktop, mobile, validation, stale edits, downloads, clipboard and network failures. |
 | `npm audit` | Separate dependency audit against npm's current advisories. |
 
@@ -104,7 +114,7 @@ Each browser test starts with an isolated, freshly seeded desk and a dynamically
 
 ## Limits
 
-This is a local demo for a trusted desk. Anyone with access can select a teammate. A shared deployment would need authenticated identities and server-side permissions.
+The local app assumes a trusted desk. The hosted demo isolates visitors by browser. Anyone with access to a desk can select a teammate. A shared deployment would need authenticated identities and server-side permissions.
 
 The client loads all issues and embedded history. A high-volume desk would need pagination and separate history retrieval. Updates appear on refresh, on opening a brief or when a write conflicts. An open brief is a snapshot. Unsaved drafts live in memory and disappear on page reload.
 

@@ -96,7 +96,7 @@ function App() {
       <div className="wrap line apart">
         <div className="line">
           <div className="line brand"><img src={logo} alt="" width="36" />Handoff</div>
-          <div className="line desk"><Headphones /> Support desk</div>
+          <div className="line desk"><Headphones /> {import.meta.env.VITE_DEMO === 'true' ? 'Personal demo · 24h' : 'Support desk'}</div>
         </div>
         <div className="line account">
           <button className="icon" aria-label="Refresh handoffs" title="Refresh handoffs" disabled={busy} onClick={refresh}>

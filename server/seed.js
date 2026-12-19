@@ -1,4 +1,4 @@
-import { createSchema, insertIssue, makeChange } from './issues.js'
+import { createSchema, makeChange, newIssue } from './issues.js'
 import { members } from '../team.js'
 
 const [pia, mira, dev, zoya] = members
@@ -23,20 +23,35 @@ const examples = [
     'Three customers reported a second charge after retrying checkout. All three used UPI.', 'Check the gateway logs for duplicate payment IDs before issuing refunds.']
 ]
 
+export function sampleIssues() {
+  return examples.map(([title, area, priority, owner, age, context, nextStep, resolution], index) => {
+    const actor = owner || mira
+    const fields = createSchema.parse({ title, area, priority, owner, context, nextStep, actor })
+    const issue = newIssue(fields, 1001 + index, ago(age))
+    if (resolution) apply(issue, { actor, action: 'resolve', message: resolution }, ago(age - 15))
+    if (title === 'Duplicate charges on checkout') {
+      const note = { actor: dev, action: 'note', message: 'I found two matching retries in the API logs. Waiting on the gateway trace for the third.' }
+      apply(issue, note, ago(8))
+    }
+    return issue
+  })
+}
+
+function apply(issue, action, date) {
+  const { $set, $inc, $push } = makeChange(issue, action, date)
+  Object.assign(issue, $set)
+  issue.version += $inc.version
+  issue.history.push($push.history)
+}
+
 export async function seed(db) {
   const issues = db.collection('issues')
   if (await issues.findOne()) return false
-  for (const [title, area, priority, owner, age, context, nextStep, resolution] of examples) {
-    const actor = owner || mira
-    const fields = createSchema.parse({ title, area, priority, owner, context, nextStep, actor })
-    const issue = await insertIssue(db, fields, ago(age))
-    if (resolution) {
-      await issues.updateOne({ number: issue.number }, makeChange(issue, { actor, action: 'resolve', message: resolution }, ago(age - 15)))
-    }
-    if (title === 'Duplicate charges on checkout') {
-      const note = { actor: dev, action: 'note', message: 'I found two matching retries in the API logs. Waiting on the gateway trace for the third.' }
-      await issues.updateOne({ number: issue.number }, makeChange(issue, note, ago(8)))
-    }
-  }
+  const rows = sampleIssues()
+  const counter = await db.collection('counters').findOneAndUpdate(
+    { _id: 'handoff' }, { $inc: { value: rows.length } }, { upsert: true, returnDocument: 'before' }
+  )
+  for (const row of rows) row.number += counter?.value ?? 0
+  await issues.insertMany(rows)
   return true
 }

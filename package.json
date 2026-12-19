@@ -14,7 +14,7 @@
     "test": "node --test tests/*.test.js",
     "test:browser": "npm run build && playwright test",
     "demo": "npm run build && node server/demo.js",
-    "lint": "oxlint --react-plugin --deny-warnings client server tests *.js",
+    "lint": "oxlint --react-plugin --deny-warnings client server netlify tests *.js",
     "check": "npm run lint && npm test && npm run test:browser"
   },
   "dependencies": {
@@ -24,6 +24,7 @@
     "mongodb": "^7.10.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "serverless-http": "^4.0.0",
     "zod": "^4.1.12"
   },
   "devDependencies": {

@@ -1,24 +1,32 @@
 import express from 'express'
 import { ZodError } from 'zod'
-import { changeSchema, createSchema, insertIssue, makeChange } from './issues.js'
+import { changeSchema, createSchema, insertIssue, makeChange, newIssue } from './issues.js'
+import { guestDesk } from './guest.js'
 
-export function createApp(db) {
+export function createApp(db, { guest = false } = {}) {
   const app = express()
-  const issues = db.collection('issues')
+  const issues = db.collection(guest ? 'demoIssues' : 'issues')
+  const scope = req => guest ? { deskId: req.desk._id } : {}
+  const projection = { deskId: 0, expiresAt: 0 }
   app.disable('x-powered-by')
   app.use('/api', (req, res, next) => {
     res.set('Cache-Control', 'no-store')
     next()
   }, express.json({ limit: '16kb' }))
 
+  if (guest) app.use('/api/issues', guestDesk(db))
+
   app.get('/api/issues', async (req, res) => {
-    const items = await issues.find().sort({ updatedAt: -1, number: -1 }).toArray()
+    const items = await issues.find(scope(req), { projection }).sort({ updatedAt: -1, number: -1 }).toArray()
     res.json(items)
   })
 
   app.post('/api/issues', async (req, res) => {
     const input = createSchema.parse(req.body)
-    res.status(201).json(await insertIssue(db, input))
+    if (!guest) return res.status(201).json(await insertIssue(db, input))
+    const issue = newIssue(input, req.desk.number)
+    await issues.insertOne({ ...issue, ...scope(req), expiresAt: req.desk.expiresAt })
+    res.status(201).json(issue)
   })
 
   app.patch('/api/issues/:number', async (req, res) => {
@@ -27,7 +35,8 @@ export function createApp(db) {
       return res.status(400).json({ error: 'Invalid handoff number.' })
     }
     const input = changeSchema.parse(req.body)
-    const issue = await issues.findOne({ number })
+    const key = { ...scope(req), number }
+    const issue = await issues.findOne(key, { projection })
     if (!issue) return res.status(404).json({ error: 'Handoff not found.' })
 
     const conflict = current => res.status(409).json({
@@ -44,14 +53,14 @@ export function createApp(db) {
 
     // Another tab may have saved between the read and the write.
     const saved = await issues.findOneAndUpdate(
-      { number, version: input.version }, update, { returnDocument: 'after' }
+      { ...key, version: input.version }, update, { returnDocument: 'after', projection }
     )
-    if (!saved) return conflict(await issues.findOne({ number }))
+    if (!saved) return conflict(await issues.findOne(key, { projection }))
     res.json(saved)
   })
 
   app.use('/api', (req, res) => res.status(404).json({ error: 'Unknown API route.' }))
-  app.use(express.static('dist'))
+  if (!guest) app.use(express.static('dist'))
   app.use((err, req, res, _next) => {
     if (err instanceof ZodError) {
       const first = err.issues[0]
